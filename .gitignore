@@ -37,3 +37,5 @@ next-env.d.ts.bak
 # music & generated files (no commitear contenidos del usuario)
 /music/*
 !/music/.gitkeep
+/logs/*
+!logs/.gitkeep

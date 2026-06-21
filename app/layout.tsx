@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Catálogo Musical",
-  description: "Importa instrumentales desde YouTube y gestiona tu biblioteca de karaoke.",
+  description: "Importa instrumentales, gestiona letras en PDF y reproduce tu biblioteca de karaoke.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

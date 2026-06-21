@@ -1,5 +1,8 @@
+import fsp from "node:fs/promises";
+import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
 import { isYoutubeUrl } from "@/lib/audio";
+import { generatePdfFromText } from "@/lib/lyricsPdf";
 import { getMusicDir } from "@/lib/musicDir";
 import { importSongFromYoutube } from "@/lib/youtubeImport";
 
@@ -28,6 +31,15 @@ export async function POST(req: NextRequest) {
 
     const dir = await getMusicDir();
     const result = await importSongFromYoutube(url, dir);
+
+    if (result.hasLyrics && result.lyrics) {
+      const title =
+        result.artist && result.title
+          ? `${result.artist} — ${result.title}`
+          : result.baseName;
+      const pdfBytes = await generatePdfFromText(title, result.lyrics);
+      await fsp.writeFile(path.join(dir, `${result.baseName}.pdf`), pdfBytes);
+    }
 
     return NextResponse.json(result);
   } catch (err) {

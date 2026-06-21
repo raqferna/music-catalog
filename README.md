@@ -22,17 +22,48 @@ Variables en `.env`:
 
 | Variable | Descripción |
 |----------|-------------|
+| `PORT` | Puerto HTTP (por defecto `7841`, lejos de 3000/5173 usados al desarrollar) |
 | `MUSIC_DIR` | Carpeta del catálogo (audios `.wav`, `.mp3`, etc.) |
 | `QUITAR_VOZ_PATH` | Ruta al proyecto quitar-voz |
 | `PYTHON_PATH` | Python con deps de quitar-voz (p. ej. `quitar-voz/venv/bin/python`). Si no se define, se busca `venv/` dentro de `QUITAR_VOZ_PATH`. |
 
 ## Uso
 
+### Modo desarrollo (solo mientras editas este proyecto)
+
 ```bash
 npm run dev
 ```
 
-Abre [http://localhost:3001](http://localhost:3001).
+Abre [http://localhost:7841](http://localhost:7841) (o el `PORT` de tu `.env`).
+
+### Dejarlo siempre encendido (recomendado)
+
+Puerto dedicado **7841** para no chocar con otras apps (3000, 3001, 5173…).
+
+```bash
+npm run build          # solo la primera vez o tras cambios de código
+npm run service:install
+```
+
+Eso registra un servicio de macOS que:
+- arranca al iniciar sesión
+- se reinicia solo si se cae
+- escribe logs en `logs/service.log`
+
+URL fija: **http://localhost:7841**
+
+Para quitar el servicio:
+
+```bash
+npm run service:uninstall
+```
+
+Para arrancar a mano sin servicio (terminal libre):
+
+```bash
+bash scripts/start-server.sh
+```
 
 ### Importar desde YouTube
 

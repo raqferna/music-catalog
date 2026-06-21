@@ -83,6 +83,32 @@ export function FileMusic(props: IconProps) {
     </svg>
   );
 }
+export function FileText(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+      <path d="M14 3v6h6" />
+      <line x1="8" y1="13" x2="16" y2="13" />
+      <line x1="8" y1="17" x2="14" y2="17" />
+    </svg>
+  );
+}
+export function Plus(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <line x1="12" y1="5" x2="12" y2="19" />
+      <line x1="5" y1="12" x2="19" y2="12" />
+    </svg>
+  );
+}
+export function X(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <line x1="6" y1="6" x2="18" y2="18" />
+      <line x1="18" y1="6" x2="6" y2="18" />
+    </svg>
+  );
+}
 export function Search(props: IconProps) {
   return (
     <svg {...base(props)}>

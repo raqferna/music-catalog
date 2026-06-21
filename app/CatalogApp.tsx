@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Song } from "@/lib/types";
 import SongList from "./components/SongList";
 import Player from "./components/Player";
+import PdfViewer from "./components/PdfViewer";
+import LyricsModal from "./components/LyricsModal";
 import MusicUploader from "./components/MusicUploader";
 import YoutubeImporter from "./components/YoutubeImporter";
 import { Disc, Search, FolderOpen } from "./components/icons";
@@ -17,6 +19,7 @@ export default function CatalogApp() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
+  const [showLyricsModal, setShowLyricsModal] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   async function refresh(selectFile?: string | null) {
@@ -90,7 +93,7 @@ export default function CatalogApp() {
 
   return (
     <div className="min-h-screen px-4 py-6 md:px-8 md:py-10">
-      <div className="mx-auto max-w-[1200px]">
+      <div className="mx-auto max-w-[1400px]">
         <header className="mb-6 flex flex-col items-start justify-between gap-3 md:mb-8 md:flex-row md:items-center">
           <div className="flex items-center gap-3">
             <div className="grid h-12 w-12 place-items-center rounded-2xl glass-strong">
@@ -103,7 +106,7 @@ export default function CatalogApp() {
                 Catálogo Musical
               </h1>
               <p className="text-sm text-white/60">
-                Importa instrumentales desde YouTube o sube archivos a tu biblioteca.
+                Importa instrumentales, gestiona letras en PDF y reproduce tu biblioteca.
               </p>
             </div>
           </div>
@@ -115,7 +118,7 @@ export default function CatalogApp() {
           </div>
         </header>
 
-        <div className="grid gap-5 lg:grid-cols-[minmax(340px,440px)_1fr]">
+        <div className="grid gap-5 lg:grid-cols-[minmax(340px,420px)_1fr]">
           <section className="glass rounded-3xl p-4 md:p-5 animate-fade-up">
             <div className="space-y-5">
               <YoutubeImporter onImported={handleAdded} />
@@ -158,36 +161,59 @@ export default function CatalogApp() {
                 songs={filtered}
                 selectedFile={selectedFile}
                 onSelect={handleSelect}
+                onRequestLyrics={(s) => {
+                  setSelectedFile(s.file);
+                  setShowLyricsModal(true);
+                }}
               />
             )}
           </section>
 
-          <section className="glass-strong rounded-3xl p-4 md:p-6 animate-fade-up">
-            <Player
-              ref={audioRef}
-              song={selected}
-              onEnded={() => {
-                if (!selected) return;
-                const idx = songs.findIndex((s) => s.file === selected.file);
-                const next = songs[(idx + 1) % songs.length];
-                if (next) handleSelect(next);
-              }}
-              onPrev={() => {
-                if (!selected) return;
-                const idx = songs.findIndex((s) => s.file === selected.file);
-                const prev = songs[(idx - 1 + songs.length) % songs.length];
-                if (prev) handleSelect(prev);
-              }}
-              onNext={() => {
-                if (!selected) return;
-                const idx = songs.findIndex((s) => s.file === selected.file);
-                const next = songs[(idx + 1) % songs.length];
-                if (next) handleSelect(next);
-              }}
-            />
+          <section className="flex min-h-[70vh] flex-col gap-4">
+            <div className="grow glass-strong rounded-3xl p-3 md:p-4 animate-fade-up">
+              <PdfViewer
+                song={selected}
+                onAddLyrics={() => setShowLyricsModal(true)}
+              />
+            </div>
+            <div className="glass-strong rounded-3xl p-4 md:p-5 animate-fade-up">
+              <Player
+                ref={audioRef}
+                song={selected}
+                onEnded={() => {
+                  if (!selected) return;
+                  const idx = songs.findIndex((s) => s.file === selected.file);
+                  const next = songs[(idx + 1) % songs.length];
+                  if (next) handleSelect(next);
+                }}
+                onPrev={() => {
+                  if (!selected) return;
+                  const idx = songs.findIndex((s) => s.file === selected.file);
+                  const prev = songs[(idx - 1 + songs.length) % songs.length];
+                  if (prev) handleSelect(prev);
+                }}
+                onNext={() => {
+                  if (!selected) return;
+                  const idx = songs.findIndex((s) => s.file === selected.file);
+                  const next = songs[(idx + 1) % songs.length];
+                  if (next) handleSelect(next);
+                }}
+              />
+            </div>
           </section>
         </div>
       </div>
+
+      {showLyricsModal && selected && (
+        <LyricsModal
+          song={selected}
+          onClose={() => setShowLyricsModal(false)}
+          onSaved={async () => {
+            setShowLyricsModal(false);
+            await refresh();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -197,7 +223,6 @@ function EmptyState({ dir }: { dir: string }) {
     <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-4 text-center text-sm text-white/60">
       <p className="mb-1 text-white/80">Tu catálogo está vacío.</p>
       <p>Pega un enlace de YouTube arriba o sube archivos manualmente.</p>
-      <p className="mt-2">También puedes copiar audios directamente en:</p>
       <code className="mt-2 inline-block rounded-lg bg-white/10 px-2 py-1 text-white/80">
         {dir}
       </code>

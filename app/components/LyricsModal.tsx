@@ -1,0 +1,319 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import type { LyricSearchResult, Song } from "@/lib/types";
+import { Search, X } from "./icons";
+
+type Props = {
+  song: Song;
+  onClose: () => void;
+  onSaved: () => void;
+};
+
+type Mode = "search" | "text" | "url";
+
+function formatDuration(seconds?: number) {
+  if (!seconds) return null;
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
+export default function LyricsModal({ song, onClose, onSaved }: Props) {
+  const [mode, setMode] = useState<Mode>("search");
+  const [searchQuery, setSearchQuery] = useState(song.title);
+  const [results, setResults] = useState<LyricSearchResult[]>([]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [previewTitle, setPreviewTitle] = useState("");
+  const [text, setText] = useState("");
+  const [url, setUrl] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [loadingPreview, setLoadingPreview] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [searched, setSearched] = useState(false);
+
+  const runSearch = useCallback(async (query: string) => {
+    const q = query.trim();
+    if (!q) {
+      setResults([]);
+      setSearched(false);
+      return;
+    }
+
+    setSearching(true);
+    setError(null);
+    setSelectedId(null);
+    setText("");
+    setPreviewTitle("");
+
+    try {
+      const res = await fetch(`/api/lyrics/search?q=${encodeURIComponent(q)}`);
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data?.error ?? `HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      setResults(data.results ?? []);
+      setSearched(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error desconocido");
+      setResults([]);
+      setSearched(true);
+    } finally {
+      setSearching(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (mode === "search") {
+      void runSearch(song.title);
+    }
+  }, [mode, song.title, runSearch]);
+
+  async function selectResult(result: LyricSearchResult) {
+    if (!result.hasFullLyrics) {
+      setError("Este resultado no tiene letra disponible. Prueba otro.");
+      return;
+    }
+
+    setSelectedId(result.id);
+    setLoadingPreview(true);
+    setError(null);
+
+    try {
+      const res = await fetch(`/api/lyrics/search?id=${result.id}`);
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data?.error ?? `HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      setText(data.lyrics ?? "");
+      setPreviewTitle(`${data.title} — ${data.artist}`);
+    } catch (err) {
+      setSelectedId(null);
+      setError(err instanceof Error ? err.message : "Error desconocido");
+    } finally {
+      setLoadingPreview(false);
+    }
+  }
+
+  async function submit() {
+    setError(null);
+    setLoading(true);
+    try {
+      const body =
+        mode === "url"
+          ? { baseName: song.baseName, pdfUrl: url }
+          : {
+              baseName: song.baseName,
+              title: previewTitle || song.title,
+              lyrics: text,
+            };
+      const res = await fetch("/api/lyrics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data?.error ?? `HTTP ${res.status}`);
+      }
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error desconocido");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const canSubmit =
+    !loading &&
+    !loadingPreview &&
+    ((mode === "search" && selectedId !== null && text.trim().length > 0) ||
+      (mode === "text" && text.trim().length > 0) ||
+      (mode === "url" && /^https?:\/\//i.test(url.trim())));
+
+  return (
+    <div
+      className="fixed inset-0 z-50 grid place-items-center bg-black/60 px-4 py-6 backdrop-blur-sm animate-fade-up"
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+    >
+      <div
+        className="glass-strong flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
+          <div className="min-w-0">
+            <h2 className="truncate text-lg font-semibold text-white">
+              Añadir letra · {song.title}
+            </h2>
+            <p className="truncate text-xs text-white/50">
+              Se guardará como{" "}
+              <code className="rounded bg-white/10 px-1">
+                {song.baseName}.pdf
+              </code>{" "}
+              en la carpeta de música.
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/5 text-white/80 transition hover:bg-white/10"
+            title="Cerrar"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <div className="mb-4 flex gap-1 rounded-full border border-white/10 bg-white/5 p-1 text-xs sm:text-sm">
+            {(
+              [
+                ["search", "Buscar en internet"],
+                ["text", "Pegar texto"],
+                ["url", "PDF (URL)"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                onClick={() => setMode(key)}
+                className={`grow rounded-full px-2 py-1.5 transition sm:px-3 ${
+                  mode === key
+                    ? "bg-gradient-to-r from-violet-500 to-cyan-400 text-white shadow"
+                    : "text-white/70 hover:text-white"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {mode === "search" ? (
+            <div className="space-y-4">
+              <div className="flex gap-2">
+                <div className="relative min-w-0 grow">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/50" />
+                  <input
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") void runSearch(searchQuery);
+                    }}
+                    placeholder={`Buscar letra de "${song.title}"…`}
+                    className="w-full rounded-2xl border border-white/10 bg-white/5 py-2.5 pl-9 pr-3 text-sm text-white placeholder:text-white/40 outline-none transition focus:border-violet-400/60 focus:bg-white/10"
+                  />
+                </div>
+                <button
+                  onClick={() => void runSearch(searchQuery)}
+                  disabled={searching || !searchQuery.trim()}
+                  className="shrink-0 rounded-2xl bg-gradient-to-r from-violet-500 to-cyan-400 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-violet-500/30 transition hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
+                >
+                  {searching ? "Buscando…" : "Buscar"}
+                </button>
+              </div>
+
+              {searching ? (
+                <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6 text-center text-sm text-white/50">
+                  Buscando letras en internet…
+                </div>
+              ) : searched && results.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-6 text-center text-sm text-white/60">
+                  <p className="text-white/80">Sin resultados.</p>
+                  <p className="mt-2">
+                    Prueba con otro título o usa{" "}
+                    <button
+                      type="button"
+                      onClick={() => setMode("text")}
+                      className="text-violet-300 underline underline-offset-2 hover:text-violet-200"
+                    >
+                      pegar el texto manualmente
+                    </button>
+                    .
+                  </p>
+                </div>
+              ) : results.length > 0 ? (
+                <ul className="scroll-fancy max-h-48 space-y-2 overflow-y-auto pr-1">
+                  {results.map((result) => {
+                    const active = selectedId === result.id;
+                    return (
+                      <li key={result.id}>
+                        <button
+                          type="button"
+                          onClick={() => void selectResult(result)}
+                          disabled={!result.hasFullLyrics || loadingPreview}
+                          className={`w-full rounded-2xl border p-3 text-left transition ${
+                            active
+                              ? "border-violet-400/40 bg-violet-400/10"
+                              : "border-white/5 bg-white/[0.02] hover:border-white/15 hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-50"
+                          }`}
+                        >
+                          <div className="truncate text-sm font-medium text-white/90">
+                            {result.title}
+                          </div>
+                          <div className="truncate text-xs text-violet-200/80">
+                            {result.artist}
+                          </div>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : null}
+
+              {loadingPreview ? (
+                <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 text-center text-sm text-white/50">
+                  Cargando letra completa…
+                </div>
+              ) : selectedId && text ? (
+                <textarea
+                  readOnly
+                  value={text}
+                  className="scroll-fancy h-40 w-full resize-none rounded-2xl border border-white/10 bg-white/5 p-3 text-sm text-white/80 outline-none"
+                />
+              ) : null}
+            </div>
+          ) : mode === "text" ? (
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={`Pega aquí la letra de "${song.title}"…`}
+              className="scroll-fancy h-72 w-full resize-none rounded-2xl border border-white/10 bg-white/5 p-3 text-sm text-white placeholder:text-white/40 outline-none transition focus:border-violet-400/60 focus:bg-white/10"
+            />
+          ) : (
+            <input
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://ejemplo.com/letra.pdf"
+              className="w-full rounded-2xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white placeholder:text-white/40 outline-none transition focus:border-violet-400/60 focus:bg-white/10"
+            />
+          )}
+
+          {error && (
+            <div className="mt-3 rounded-2xl border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200">
+              {error}
+            </div>
+          )}
+        </div>
+
+        <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-white/10 bg-white/[0.02] px-5 py-3">
+          <button
+            onClick={onClose}
+            className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/80 transition hover:bg-white/10"
+          >
+            Cancelar
+          </button>
+          <button
+            onClick={submit}
+            disabled={!canSubmit}
+            className="rounded-full bg-gradient-to-r from-violet-500 to-cyan-400 px-5 py-2 text-sm font-medium text-white shadow-lg shadow-violet-500/30 transition hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
+          >
+            {loading ? "Guardando…" : "Guardar letra"}
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}

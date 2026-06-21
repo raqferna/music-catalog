@@ -20,6 +20,12 @@ export async function GET() {
     const dir = await getMusicDir();
     const entries = await fs.readdir(dir, { withFileTypes: true });
 
+    const pdfBaseNames = new Set(
+      entries
+        .filter((e) => e.isFile() && path.extname(e.name).toLowerCase() === ".pdf")
+        .map((e) => path.basename(e.name, path.extname(e.name)).toLowerCase()),
+    );
+
     const songs: Song[] = [];
     for (const entry of entries) {
       if (!entry.isFile()) continue;
@@ -33,6 +39,7 @@ export async function GET() {
         title: toTitle(baseName),
         size: stat.size,
         modifiedAt: stat.mtimeMs,
+        hasLyrics: pdfBaseNames.has(baseName.toLowerCase()),
       });
     }
 
